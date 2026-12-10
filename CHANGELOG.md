@@ -2,6 +2,10 @@
 
 ## [unreleased]
 
+### Added
+
+- Release build for Linux on arm64 (`linux-arm64.zip`), for example a container on an Apple Silicon Mac.
+
 ## 7.1.5
 
 ### Fixed
