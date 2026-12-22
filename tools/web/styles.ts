@@ -16,22 +16,40 @@ export const page = {
     height: "100%"
 };
 
+b.selectorStyleDef("*", { boxSizing: "border-box" });
+b.selectorStyleDef("body", { margin: 0, fontSize: "14px", lineHeight: "20px" });
+b.selectorStyleDef("button, input", { font: "inherit" });
+
 export const navbar = b.styleDef({
-    backgroundColor: "#4c5060",
-    border: "0px",
-    color: "#ececed",
-    padding: "0",
-    margin: "0"
+    display: "flex",
+    flexWrap: "wrap",
+    backgroundColor: "#4c5060"
 });
 
 export const navbarHeader = b.styleDef({
+    padding: "15px",
+    color: "#ececed",
+    textDecoration: "none",
+    fontSize: "18px",
     textTransform: "uppercase",
     letterSpacing: "1px",
     fontWeight: "600"
 });
 
-export const navbarItem = b.styleDef({
-    cursor: "pointer"
+export const navbarItem = b.styleDef(
+    {
+        cursor: "pointer",
+        border: "none",
+        padding: "15px",
+        color: "#bbb",
+        backgroundColor: "transparent"
+    },
+    { hover: { color: "#ececed" } }
+);
+
+export const navbarItemActive = b.styleDef({
+    color: "#ececed",
+    backgroundColor: "#6d748a"
 });
 
 export const overview = b.styleDef({
@@ -98,10 +116,18 @@ export const progressBar = b.styleDef({
     boxShadow: "1px 1px 1px 0px rgba(22, 24, 26, 0.18), 2px 2px 3px 0 rgba(22, 24, 26, 0.15)",
     borderRadius: "2px",
     verticalAlign: "top",
-    display: "inline-block",
-    width: "100%",
-    margin: "0",
-    padding: "0"
+    display: "flex",
+    height: "20px",
+    overflow: "hidden",
+    backgroundColor: "#f5f5f5"
+});
+
+const stripes = b.keyframesDef({ from: { backgroundPosition: "40px 0" }, to: { backgroundPosition: "0 0" } });
+
+export const running = b.styleDef({
+    backgroundImage: "linear-gradient(45deg, #ffffff26 25%, transparent 25% 50%, #ffffff26 50% 75%, transparent 75%)",
+    backgroundSize: "40px 40px",
+    animation: stripes("2s linear infinite")
 });
 
 export const progressBarFailed = b.styleDef({
@@ -317,6 +343,7 @@ export const filter = b.styleDef(
     {
         borderRadius: "2px",
         minWidth: "40ex",
+        padding: "6px 12px",
         display: "inline",
         borderWidth: "0px",
         boxShadow: "inset 0 0 10px 0px #393c4a"
@@ -392,27 +419,3 @@ export const buildStatusWarningMessage = b.styleDef({
     padding: "0 5px 0 5px",
     color: "#a29b3f"
 });
-
-b.selectorStyleDef(
-    ".navbar-default .navbar-brand",
-    { color: "#ececed" },
-    {
-        hover: { color: "#ececed" }
-    }
-);
-
-b.selectorStyleDef(
-    ".navbar-default .navbar-nav>li>a",
-    { color: "#bbb" },
-    {
-        hover: { color: "#ececed" }
-    }
-);
-
-b.selectorStyleDef(
-    ".navbar-default .navbar-nav>.active>a",
-    { color: "#ececed", backgroundColor: "#6d748a" },
-    {
-        hover: { color: "#ececed", backgroundColor: "#6d748a" }
-    }
-);

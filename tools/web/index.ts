@@ -1,9 +1,8 @@
 import * as b from "bobril";
 import * as testReportAnalyzer from "./testReportAnalyzer";
 import * as styles from "./styles";
-import * as s from "./state";
+import { state as s, type TestResultsHolder } from "./state";
 import * as com from "./communication";
-import * as bs from "bobrilstrap";
 import { ResultTree, NestingMethod } from "./resultTree/resultTree";
 
 export function clickable(content: b.IBobrilChildren, action: () => void): b.IBobrilNode {
@@ -36,36 +35,36 @@ function createOverview(): b.IBobrilChildren {
     );
 }
 
+function navbarToggle(label: string, active: boolean, toggle: (value: boolean) => void) {
+    return b.style(
+        {
+            tag: "button",
+            attrs: { type: "button", "aria-pressed": active },
+            children: label,
+            component: {
+                onClick() {
+                    toggle(!active);
+                    return true;
+                },
+            },
+        },
+        styles.navbarItem,
+        active && styles.navbarItemActive
+    );
+}
+
 function createNavbar(): b.IBobrilNode {
-    return bs.Navbar({ static: bs.NavbarStatic.Top, style: styles.navbar }, [
-        bs.NavbarHeader({}, [bs.NavbarBrand({ href: " ", style: styles.navbarHeader }, "Bobril-Build")]),
-        bs.NavbarNav({}, [
-            bs.NavbarNavItem(
-                { active: s.liveReload, style: styles.navbar },
-                bs.A(
-                    {
-                        onClick: () => {
-                            com.setLiveReload(!s.liveReload);
-                        },
-                        style: styles.navbarItem,
-                    },
-                    "Live reload"
-                )
-            ),
-            bs.NavbarNavItem(
-                { active: s.coverage, style: styles.navbar },
-                bs.A(
-                    {
-                        onClick: () => {
-                            com.setCoverage(!s.coverage);
-                        },
-                        style: styles.navbarItem,
-                    },
-                    "Coverage"
-                )
-            ),
-        ]),
-    ]);
+    return b.style(
+        {
+            tag: "nav",
+            children: [
+                b.style({ tag: "a", attrs: { href: "" }, children: "Bobril-Build" }, styles.navbarHeader),
+                navbarToggle("Live reload", s.liveReload, com.setLiveReload),
+                navbarToggle("Coverage", s.coverage, com.setCoverage),
+            ],
+        },
+        styles.navbar
+    );
 }
 
 function createBuildStatus() {
@@ -151,33 +150,24 @@ function createAgentOverview(selectedAgent: number, setSelectedAgent: (index: nu
     });
 }
 
-function createProgressBar(active: boolean, results: s.TestResultsHolder): b.IBobrilChildren {
+function createProgressBar(active: boolean, results: TestResultsHolder): b.IBobrilChildren {
+    function segment(count: number, style: b.IBobrilStyles) {
+        const width = results.totalTests ? (100 * count) / results.totalTests : 0;
+        return b.styledDiv(null, style, results.running && styles.running, { width: width + "%" });
+    }
+
     return b.styledDiv(
-        bs.Progress({
-            style: styles.progressBar,
-            bars: [
-                {
-                    value: results.testsFailed / (results.totalTests / 100),
-                    striped: results.running,
-                    active: results.running,
-                    style: active ? styles.progressBarFailed : styles.progressBarFailedInactive,
-                },
-                {
-                    value: results.testsSkipped / (results.totalTests / 100),
-                    striped: results.running,
-                    active: results.running,
-                    style: active ? styles.progressBarSkipped : styles.progressBarSkippedInactive,
-                },
-                {
-                    value:
-                        (results.testsFinished - (results.testsFailed + results.testsSkipped)) /
-                        (results.totalTests / 100),
-                    striped: results.running,
-                    active: results.running,
-                    style: active ? styles.progressBarSuccessful : styles.progressBarSuccessfulInactive,
-                },
+        b.styledDiv(
+            [
+                segment(results.testsFailed, active ? styles.progressBarFailed : styles.progressBarFailedInactive),
+                segment(results.testsSkipped, active ? styles.progressBarSkipped : styles.progressBarSkippedInactive),
+                segment(
+                    results.testsFinished - results.testsFailed - results.testsSkipped,
+                    active ? styles.progressBarSuccessful : styles.progressBarSuccessfulInactive
+                ),
             ],
-        }),
+            styles.progressBar
+        ),
         styles.spanInfo
     );
 }
@@ -256,66 +246,30 @@ function createResultTypeFilterButtons(): b.IBobrilChildren {
     );
 }
 
-function createFilter(): b.IBobrilChildren {
-    interface FilterCtx extends b.IBobrilCtx {
-        filterStyle: any;
-        setFilterStyle(): void;
-        getFilterInputValue(): string;
-        setFilterInputValue(value: string): void;
-    }
-
-    return b.createComponent({
-        init(ctx: FilterCtx, me) {
-            ctx.setFilterStyle = () => {
-                if (ResultTree.textFilter === "") {
-                    ctx.filterStyle = [styles.filter, styles.filterInactiveContent];
-                } else {
-                    ctx.filterStyle = [
-                        styles.filter,
-                        ResultTree.textFilter === ctx.getFilterInputValue()
-                            ? styles.filterActiveContent
-                            : styles.filterInactiveContent,
-                    ];
-                }
-                b.invalidateStyles();
-            };
-
-            ctx.getFilterInputValue = (): string =>
-                <HTMLInputElement>document.getElementById("filter")
-                    ? (<HTMLInputElement>document.getElementById("filter")).value
-                    : "";
-
-            ctx.setFilterInputValue = (value: string) =>
-                ((<HTMLInputElement>document.getElementById("filter")).value = value);
-
-            ctx.setFilterStyle();
-        },
-        render(ctx: FilterCtx, me) {
-            me.children = bs.InputText({
-                id: "filter",
-                placeholder: "Filter..",
-                style: ctx.filterStyle,
-                attrs: { autocomplete: "off" },
-                onChange: () => ctx.setFilterStyle(),
-                onKeyPress: (event) => {
-                    if (event.charCode === 13) {
-                        ResultTree.textFilter = ctx.getFilterInputValue();
-                        ResultTree.id++;
-                        reloadResultTree();
-                    }
-                    ctx.setFilterStyle();
-                    return false;
-                },
-            });
-
-            b.style(me, styles.buttonGroup);
-        },
-        onFocusOut(ctx: FilterCtx) {
-            ctx.setFilterInputValue(ResultTree.textFilter);
-            ctx.setFilterStyle();
-        },
-    })();
-}
+const createFilter = b.createComponent({
+    render(_ctx, me) {
+        const filter = b.useState(ResultTree.textFilter);
+        const applied = ResultTree.textFilter !== "" && filter() === ResultTree.textFilter;
+        me.tag = "input";
+        me.attrs = { id: "filter", placeholder: "Filter..", autocomplete: "off", value: filter() };
+        b.useEvents({
+            onInput(event) {
+                filter(String(event.value));
+            },
+            onKeyDown(event) {
+                if (event.key !== "Enter") return false;
+                ResultTree.textFilter = filter();
+                ResultTree.id++;
+                reloadResultTree();
+                return true;
+            },
+            onBlur() {
+                filter(ResultTree.textFilter);
+            },
+        });
+        b.style(me, styles.filter, applied ? styles.filterActiveContent : styles.filterInactiveContent);
+    },
+});
 
 function createNestingMethodSelectionButtons(): b.IBobrilChildren {
     return b.styledDiv(

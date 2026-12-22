@@ -107,7 +107,7 @@ public class BbCliE2ETests
             Path.Combine(sourceNodeModulesDir, "bobril"));
         Directory.CreateSymbolicLink(
             Path.Combine(tempNodeModulesDir, "moment"),
-            Path.Combine(sourceNodeModulesDir, ".pnpm", "moment@2.30.1", "node_modules", "moment"));
+            Path.Combine(sourceNodeModulesDir, "moment"));
         CopyDirectory(
             Path.Combine(sourceNodeModulesDir, "bobril-g11n"),
             Path.Combine(tempNodeModulesDir, "bobril-g11n"));

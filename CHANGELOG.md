@@ -2,6 +2,12 @@
 
 ## [unreleased]
 
+### Security
+
+- Updated YamlDotNet and ASP.NET Core WebUtilities to address known vulnerabilities.
+- Removed Bootstrap 3 and jQuery from the embedded build UI. Updated affected JavaScript dependencies in
+  the locale generators and test projects.
+
 ## 7.2.0
 
 ### Added

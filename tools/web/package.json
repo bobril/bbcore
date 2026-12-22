@@ -14,10 +14,6 @@
   "license": "MIT",
   "private": true,
   "dependencies": {
-    "bobril": "*",
-    "bobrilstrap": "^3.0.2"
-  },
-  "resolutions": {
-    "bobril": "17.11.0"
+    "bobril": "^20.11.3"
   }
 }

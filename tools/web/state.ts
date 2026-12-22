@@ -60,18 +60,15 @@ export interface IActionCombo extends IAction {
     options: { id: string; name: string }[];
 }
 
-export let connected = false;
-export let disconnected = false;
-export let reconnectDelay = 0;
-export let testSvrState: TestSvrState = { agents: [] };
-export let testSvrDataVersion = 0;
-export let building = false;
-export let actions: IAction[] = [];
-export let liveReload = false;
-export let coverage = false;
-export let lastBuildResult: {
-    errors: number;
-    warnings: number;
-    time: number;
-    messages: CompilationResultMessage[];
-} = { errors: 0, warnings: 0, time: 0, messages: [] };
+export const state = {
+    connected: false,
+    disconnected: false,
+    reconnectDelay: 0,
+    testSvrState: { agents: [] } as TestSvrState,
+    testSvrDataVersion: 0,
+    building: false,
+    actions: [] as IAction[],
+    liveReload: false,
+    coverage: false,
+    lastBuildResult: { errors: 0, warnings: 0, time: 0, messages: [] as CompilationResultMessage[] },
+};

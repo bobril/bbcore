@@ -1,12 +1,11 @@
 import * as b from "bobril";
-import QuillLib from "quill";
-import * as q from "quill";
-import Delta from "quill-delta";
+import QuillLib, { type QuillOptions } from "quill";
+import type { Delta } from "quill/core";
 
 b.asset("node_modules/quill/dist/quill.snow.css");
 
 interface IQuillProps {
-  options?: q.QuillOptionsStatic;
+  options?: QuillOptions;
   style?: b.IBobrilStyles;
 }
 
@@ -14,17 +13,17 @@ declare module "bobril" {
   export interface IBubblingAndBroadcastEvents {
     onQuillTextChange?(event: {
       target: b.IBobrilCacheNode;
-      instance: q.Quill;
+      instance: QuillLib;
       delta: Delta;
       oldContent: Delta;
       source: string;
-    });
+    }): void;
   }
 }
 
 function Quill(this: b.IBobrilCtx, prop: IQuillProps) {
   b.useEffect(() => {
-    var instance = new QuillLib(b.getDomNode(this.me) as Element, prop.options);
+    var instance = new QuillLib(b.getDomNode(this.me) as HTMLElement, prop.options);
     instance.on("text-change", (delta, oldContent, source) => {
       b.bubble(this.me, "onQuillTextChange", {
         instance,

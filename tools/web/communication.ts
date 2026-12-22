@@ -1,5 +1,5 @@
 import * as b from "bobril";
-import s = require("./state");
+import { state as s } from "./state";
 import * as longPollingClient from "./longPollingClient";
 
 let c = new longPollingClient.Connection("/bb/api/main");

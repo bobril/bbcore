@@ -18,6 +18,9 @@ importers:
       '@typescript/native-preview':
         specifier: 7.0.0-dev.20260421.2
         version: 7.0.0-dev.20260421.2
+      moment:
+        specifier: ^2.31.0
+        version: 2.31.0
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
@@ -69,8 +72,8 @@ packages:
   bobril@20.11.3:
     resolution: {integrity: sha512-39m8W+iV/AA471hv7YzyQYLPZLBoTuAmhiUbD4MvpX2DsHlZJ4D4PFXxy4bgnPK7Igx/P3hwVQA9leGehzlHYg==}
 
-  moment@2.30.1:
-    resolution: {integrity: sha512-uEmtNhbDOrWPFS+hdjFCBfy9f2YoyzRpwcl+DqpC6taX21FzsTLQVbMV/W7PzNSX6x/bhC1zA3c2UQ5NzH6how==}
+  moment@2.31.0:
+    resolution: {integrity: sha512-0acOTfMiWOheYS4eoWb80yYMb/JLvVv9SHbs2PehaDzfUG0Bw855SKyk0IKTnPGa5+U2bmi3W68l1+sGLX/pvw==}
 
   typescript@6.0.3:
     resolution: {integrity: sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw==}
@@ -113,10 +116,10 @@ snapshots:
   bobril-g11n@5.7.1:
     dependencies:
       bobril: 20.11.3
-      moment: 2.30.1
+      moment: 2.31.0
 
   bobril@20.11.3: {}
 
-  moment@2.30.1: {}
+  moment@2.31.0: {}
 
   typescript@6.0.3: {}

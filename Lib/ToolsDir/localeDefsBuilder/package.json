@@ -6,7 +6,7 @@
   "dependencies": {
     "@types/node": "*",
     "make-plural": "*",
-    "moment": "*",
+    "moment": "^2.31.0",
     "numeral": "*",
     "uglify-js": "*"
   },
