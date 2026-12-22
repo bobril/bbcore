@@ -2,6 +2,8 @@
 
 ## [unreleased]
 
+## 7.2.1
+
 ### Security
 
 - Updated YamlDotNet and ASP.NET Core WebUtilities to address known vulnerabilities.
