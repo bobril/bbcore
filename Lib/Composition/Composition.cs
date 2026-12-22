@@ -187,11 +187,11 @@ public partial class Composition
         }
         else if (_command is BuildCommand bCommand)
         {
-            RunBuild(bCommand);
+            await RunBuild(bCommand);
         }
         else if (_command is TestCommand testCommand)
         {
-            RunTest(testCommand);
+            await RunTest(testCommand);
         }
         else if (_command is TranslationCommand tCommand)
         {
@@ -720,7 +720,7 @@ public partial class Composition
         _logger.Info("First chance exception: " + s);
     }
 
-    void RunBuild(BuildCommand bCommand)
+    async Task RunBuild(BuildCommand bCommand)
     {
         InitDiskCache();
         _forbiddenDependencyUpdate = bCommand.NoUpdate.Value;
@@ -732,6 +732,7 @@ public partial class Composition
         var errors = 0;
         var warnings = 0;
         var messages = new List<Diagnostic>();
+        BuildResult? buildResult = null;
         try
         {
             _logger.WriteLine("Build started " + proj.Owner.Owner.FullPath, ConsoleColor.Blue);
@@ -740,7 +741,7 @@ public partial class Composition
             proj.StyleDefNaming =
                 ParseStyleDefNaming(bCommand.Style.Value ?? (bCommand.Fast.Value ? "2" : "0"));
             proj.Debug = bCommand.Fast.Value;
-            var buildResult = new BuildResult(_mainBuildResult, proj);
+            buildResult = new BuildResult(_mainBuildResult, proj);
             proj.GenerateCode();
             proj.SpriterInitialization(_mainBuildResult);
             proj.RefreshCompilerOptions();
@@ -751,7 +752,6 @@ public partial class Composition
                 bCommand.UpdateTranslations.Value ? "no" : bCommand.TypeCheck.Value!);
             ctx.Build(proj, true, buildResult, _mainBuildResult, 1, includeTestSourcesInBuild: false);
             ctx.BuildSubProjects(proj, true, buildResult, _mainBuildResult, 1);
-            _compilerPool.FreeMemory().GetAwaiter();
             if (!ctx.OnlyTypeCheck)
                 proj.FillOutputByAdditionalResourcesDirectory(buildResult.Modules, _mainBuildResult);
             IncludeMessages(proj, buildResult, ref errors, ref warnings, messages);
@@ -783,12 +783,8 @@ public partial class Composition
                             bCommand.SourceMap.Value == "yes", bCommand.SourceMapRoot.Value);
                     }
 
-                    SemanticCheckTask(buildResult).ContinueWith(semanticDiag =>
-                    {
-                        if (semanticDiag.IsCompletedSuccessfully)
-                            messages = IncludeSemanticMessages(proj, semanticDiag.Result, ref errors, ref warnings,
-                                messages);
-                    }).Wait();
+                    messages = IncludeSemanticMessages(proj, await SemanticCheckTask(buildResult),
+                        ref errors, ref warnings, messages);
 
                     if (!ctx.OnlyTypeCheck && errors == 0)
                     {
@@ -803,6 +799,10 @@ public partial class Composition
         {
             _logger.Error("Fatal Error: " + ex);
             errors++;
+        }
+        finally
+        {
+            await FinishCompilation(buildResult);
         }
 
         var duration = DateTime.UtcNow - start;
@@ -861,13 +861,22 @@ public partial class Composition
         return proj.TranslationDb!;
     }
 
+    async Task FinishCompilation(BuildResult? result)
+    {
+        // A failed build can skip collecting diagnostics while the checker is still starting.
+        // Join it before draining the pool so no V8 disposal races with process exit.
+        if (result?.TaskForSemanticCheck is Task check)
+            await check.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        await _compilerPool.FreeMemory();
+    }
+
     static Task<List<Diagnostic>> SemanticCheckTask(BuildResult buildResult)
     {
         return buildResult.TaskForSemanticCheck ??
                throw new InvalidOperationException("Semantic check was not started by build");
     }
 
-    void RunTest(TestCommand testCommand)
+    async Task RunTest(TestCommand testCommand)
     {
         InitDiskCache();
         _mainBuildResult =
@@ -892,13 +901,14 @@ public partial class Composition
         var incompleteTest = false;
         var messages = new List<Diagnostic>();
         var totalFiles = 0;
+        BuildResult? testBuildResult = null;
         try
         {
             _logger.WriteLine("Test build started " + proj.Owner.Owner.FullPath, ConsoleColor.Blue);
             var testResults = new TestResultsHolder();
             proj.UpdateFromProjectJson(testCommand.Localize.Value);
             proj.StyleDefNaming = StyleDefNamingStyle.AddNames;
-            var testBuildResult = new BuildResult(_mainBuildResult, proj);
+            testBuildResult = new BuildResult(_mainBuildResult, proj);
             proj.GenerateCode();
             proj.RefreshCompilerOptions();
             proj.RefreshMainFile();
@@ -914,7 +924,6 @@ public partial class Composition
                 proj.FillOutputByAdditionalResourcesDirectory(testBuildResult.Modules, _mainBuildResult);
                 fastBundle.Build("bb/base", true);
                 fastBundle.BuildHtml(true);
-                _compilerPool.FreeMemory().GetAwaiter();
                 if (testCommand.Dir.Value != null)
                 {
                     var startWrite = DateTime.UtcNow;
@@ -925,12 +934,8 @@ public partial class Composition
                 }
 
                 IncludeMessages(proj, testBuildResult, ref errors, ref warnings, messages);
-                testBuildResult.TaskForSemanticCheck!.ContinueWith(semanticDiag =>
-                {
-                    if (semanticDiag.IsCompletedSuccessfully)
-                        messages = IncludeSemanticMessages(proj, semanticDiag.Result, ref errors, ref warnings,
-                            messages);
-                }).Wait();
+                messages = IncludeSemanticMessages(proj, await SemanticCheckTask(testBuildResult),
+                    ref errors, ref warnings, messages);
                 PrintMessages(messages);
                 if (testCommand.Dir.Value == null || testCommand.Out.Value != null || proj.CoverageEnabled)
                 {
@@ -1022,6 +1027,10 @@ public partial class Composition
         {
             _logger.Error("Fatal Error: " + ex);
             errors++;
+        }
+        finally
+        {
+            await FinishCompilation(testBuildResult);
         }
 
         var duration = DateTime.UtcNow - start;

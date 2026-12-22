@@ -42,11 +42,21 @@ public class CompilerPool : ICompilerPool
     public ITSCompiler GetTs(DiskCache.IDiskCache diskCache, ITSCompilerOptions? compilerOptions)
     {
         _semaphore.Wait();
-        if (!_pool.TryTake(out var res))
-            res = new TsCompiler(_toolsDir, _logger);
-        res.DiskCache = diskCache;
-        if (compilerOptions != null) res.CompilerOptions = compilerOptions;
-        return res;
+        ITSCompiler? res = null;
+        try
+        {
+            if (!_pool.TryTake(out res))
+                res = new TsCompiler(_toolsDir, _logger);
+            res.DiskCache = diskCache;
+            if (compilerOptions != null) res.CompilerOptions = compilerOptions;
+            return res;
+        }
+        catch
+        {
+            _semaphore.Release();
+            res?.Dispose();
+            throw;
+        }
     }
 
     public void ReleaseTs(ITSCompiler value)
@@ -59,20 +69,29 @@ public class CompilerPool : ICompilerPool
     {
         _semaphoreNativeTranspilers.Wait();
         NativeApiTranspiler? res = null;
-        while (_poolNativeTranspilers.TryTake(out var pooled))
+        try
         {
-            if (pooled.Executable == executable)
+            while (_poolNativeTranspilers.TryTake(out var pooled))
             {
-                res = pooled;
-                break;
+                if (pooled.Executable == executable)
+                {
+                    res = pooled;
+                    break;
+                }
+
+                pooled.Dispose();
             }
 
-            pooled.Dispose();
+            res ??= new(executable, _logger);
+            res.CompilerOptions = compilerOptions;
+            return res;
         }
-
-        res ??= new(executable, _logger);
-        res.CompilerOptions = compilerOptions;
-        return res;
+        catch
+        {
+            _semaphoreNativeTranspilers.Release();
+            res?.Dispose();
+            throw;
+        }
     }
 
     public void ReleaseNativeTranspiler(ITSCompiler value)

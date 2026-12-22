@@ -2,6 +2,10 @@
 
 ## [unreleased]
 
+### Fixed
+
+- Fixed an intermittent crash on Linux x64 when `bb build` or `bb test` exited during TypeScript compiler cleanup.
+
 ## 7.2.1
 
 ### Security

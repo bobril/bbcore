@@ -2,7 +2,6 @@ using System;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
-using System.Text;
 using Xunit;
 
 namespace Lib.Test;
@@ -80,6 +79,42 @@ public class BbCliE2ETests
         }
     }
 
+    [Theory]
+    [InlineData("throw new Error('compiler setup failed');", "compiler setup failed")]
+    [InlineData("""
+        var ts = {
+            version: "6.0.2",
+            getDefaultCompilerOptions() { return {}; },
+            createProgram() { throw new Error("type check failed"); }
+        };
+        """, "type check failed")]
+    public void BuildExitsWithErrorWhenCompilerThrows(string compiler, string expectedMessage)
+    {
+        var bbDll = Path.Combine(FindRepoRoot(), "bb", "bin", "Debug", "net10.0", "bb.dll");
+        var projectDir = Directory.CreateTempSubdirectory("bbcore-compiler-failure-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(projectDir, "package.json"),
+                """
+                {"name":"compiler-failure","main":"index.ts","devDependencies":{"typescript":"6.0.2"},
+                 "bobril":{"dependencies":"disabled"}}
+                """);
+            File.WriteAllText(Path.Combine(projectDir, "index.ts"), "export const value = 1;");
+            var tsDir = Path.Combine(projectDir, "node_modules", "typescript");
+            Directory.CreateDirectory(Path.Combine(tsDir, "lib"));
+            File.WriteAllText(Path.Combine(tsDir, "package.json"), """{"name":"typescript","version":"6.0.2"}""");
+            File.WriteAllText(Path.Combine(tsDir, "lib", "typescript.js"), compiler);
+
+            var output = RunBb(bbDll, projectDir, 1, "build", "-t", "only");
+            Assert.Contains(expectedMessage, output);
+            Assert.Contains("Build done", output);
+        }
+        finally
+        {
+            DeleteFixtureProject(projectDir);
+        }
+    }
+
     static string FindRepoRoot()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
@@ -139,45 +174,42 @@ public class BbCliE2ETests
 
     static void RunBb(string bbDll, string workingDirectory, params string[] arguments)
     {
-        var fullArguments = new string[arguments.Length + 1];
-        fullArguments[0] = bbDll;
-        Array.Copy(arguments, 0, fullArguments, 1, arguments.Length);
-        RunProcess("dotnet", workingDirectory, fullArguments);
+        RunBb(bbDll, workingDirectory, 0, arguments);
     }
 
-    static void RunProcess(string fileName, string workingDirectory, params string[] arguments)
+    static string RunBb(string bbDll, string workingDirectory, int expectedExitCode, params string[] arguments)
     {
-        var output = new StringBuilder();
         using var process = new Process
         {
             StartInfo = new ProcessStartInfo
             {
-                FileName = fileName,
+                FileName = "dotnet",
                 WorkingDirectory = workingDirectory,
                 RedirectStandardOutput = true,
                 RedirectStandardError = true,
                 UseShellExecute = false
             }
         };
+        process.StartInfo.ArgumentList.Add(bbDll);
         foreach (var argument in arguments)
             process.StartInfo.ArgumentList.Add(argument);
 
-        process.OutputDataReceived += (_, e) =>
-        {
-            if (e.Data != null) output.AppendLine(e.Data);
-        };
-        process.ErrorDataReceived += (_, e) =>
-        {
-            if (e.Data != null) output.AppendLine(e.Data);
-        };
-
         process.Start();
-        process.BeginOutputReadLine();
-        process.BeginErrorReadLine();
-        process.WaitForExit();
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        var exited = process.WaitForExit(TimeSpan.FromMinutes(2));
+        if (!exited)
+        {
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit();
+        }
 
-        Assert.True(process.ExitCode == 0,
-            $"Command failed with exit code {process.ExitCode}: {fileName} {string.Join(" ", arguments)}{Environment.NewLine}output:{Environment.NewLine}{output}");
+        var output = stdout.GetAwaiter().GetResult() + stderr.GetAwaiter().GetResult();
+        var command = $"dotnet {bbDll} {string.Join(" ", arguments)}";
+        Assert.True(exited, $"Command timed out: {command}{Environment.NewLine}{output}");
+        Assert.True(process.ExitCode == expectedExitCode,
+            $"Expected exit code {expectedExitCode}, got {process.ExitCode}: {command}{Environment.NewLine}{output}");
+        return output;
     }
 
     static void CopyDirectory(string sourceDir, string destinationDir)

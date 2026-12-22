@@ -245,14 +245,13 @@ public class TsCompiler : ITSCompiler
     IJsEngine getJSEnviroment()
     {
         if (_engine != null) return _engine;
-        var engine = _toolsDir.CreateJsEngine();
+        var engine = _engine = _toolsDir.CreateJsEngine();
         engine.Execute(_toolsDir.TypeScriptJsContent, _toolsDir.TypeScriptLibDir + "/typescript.js");
         engine.EmbedHostObject("bb", _callbacks);
         var assembly = typeof(TsCompiler).Assembly;
         var assemblyName = assembly.GetName().Name;
         engine.ExecuteResource($"{assemblyName}.TSCompiler.bbtsc.js", assembly);
         engine.SetVariableValue("bbDefaultLibLocation", _toolsDir.TypeScriptLibDir);
-        _engine = engine;
         return engine;
     }
 
